@@ -78,7 +78,7 @@
 ## 📬 Контакты
 
 - **GitHub:** [KSeN1972](https://github.com/KSeN1972)
-- **Email:** [ваш email]
+- **Email:** [665072@gmail.com]
 
 ---
 
