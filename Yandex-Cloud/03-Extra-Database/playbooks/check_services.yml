@@ -1,0 +1,22 @@
+---
+- name: Check services status on all servers
+  hosts: all
+  become: yes
+
+  tasks:
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Show SSH status
+      ansible.builtin.debug:
+        msg: "SSH status on {{ inventory_hostname }} is {{ ansible_facts.services['ssh.service'].state | default('not found') }}"
+
+    - name: Show Nginx status on web servers
+      ansible.builtin.debug:
+        msg: "Nginx status on {{ inventory_hostname }} is {{ ansible_facts.services['nginx.service'].state | default('not installed') }}"
+      when: inventory_hostname in groups['web']
+
+    - name: Show PostgreSQL cluster status on db server
+      ansible.builtin.debug:
+        msg: "PostgreSQL 12-main status on {{ inventory_hostname }} is {{ ansible_facts.services['postgresql@12-main.service'].state | default('not found') }}"
+      when: inventory_hostname in groups['db']

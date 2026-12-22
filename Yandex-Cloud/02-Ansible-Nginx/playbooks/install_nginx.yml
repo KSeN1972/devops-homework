@@ -1,0 +1,27 @@
+---
+- name: Install and start nginx on web servers
+  hosts: web
+  become: yes
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install nginx package
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Start and enable nginx service
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Wait for nginx to listen on port 80
+      ansible.builtin.wait_for:
+        port: 80
+        host: "{{ ansible_host }}"
+        timeout: 15

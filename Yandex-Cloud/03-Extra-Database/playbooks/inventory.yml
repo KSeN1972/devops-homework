@@ -1,0 +1,15 @@
+all:
+  children:
+    web:
+      hosts:
+        web-a:
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+        web-b:
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+    db:
+      hosts:
+        db-server:
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
