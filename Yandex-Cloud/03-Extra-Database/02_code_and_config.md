@@ -2,37 +2,54 @@
 
 ## 1. Добавление db-server в Terraform
 В файл terraform/main.tf добавлен ресурс yandex_compute_instance.db-server:
-- Платформа: standard-v3 (2 vCPU, 2 GB RAM)
+- Платформа: standard-v3 (2 vCPU, 2 GB RAM, core_fraction=20)
 - Прерываемая ВМ (preemptible = true)
-- Внутренний IP: 192.168.10.40, без публичного IP
-- Пользователь ubuntu с SSH-ключом
+- Диск: 5 ГБ HDD (network-hdd)
+- Внутренний IP: 192.168.11.40, без публичного IP
+- Пользователь ubuntu с SSH-ключом и паролем password123
+- Security Group: private_sg (разрешает трафик только из внутренних подсетей)
 
 В terraform/outputs.tf добавлен вывод IP:
-output "db_server_private_ip" {
-  value = yandex_compute_instance.db-server.network_interface[0].ip_address
-}
 
-## 2. Настройка HTTP-прокси (Squid) на бастионе
-Приватные машины не имеют прямого доступа в интернет. 
-На бастионе установлен Squid, слушающий порт 3128.
-Команды настройки:
-  sudo apt install -y squid
-  sudo sed -i 's/http_access deny all/http_access allow all/' /etc/squid/squid.conf
-  sudo systemctl restart squid
+    output "db_server_private_ip" {
+      value = yandex_compute_instance.db_server.network_interface[0].ip_address
+    }
 
-## 3. Конфигурация apt для работы через прокси
-На приватных машинах создан файл /etc/apt/apt.conf.d/proxy.conf:
-  Acquire::http::Proxy "http://192.168.10.10:3128";
-  Acquire::https::Proxy "http://192.168.10.10:3128";
-  Acquire::ForceIPv4 "true";
+## 2. Создание NAT-VM для доступа в интернет
+Приватные машины (web-a, web-b, db-server) не имеют прямого доступа в интернет.
+Создана виртуальная машина nat-vm с публичным IP, которая выступает шлюзом:
+- Внутренний IP: 192.168.10.11
+- Диск: 5 ГБ HDD
+- Настроен iptables MASQUERADE для трансляции адресов
+- Включена пересылка пакетов (net.ipv4.ip_forward=1)
+
+Команды настройки NAT (выполняются через cloud-init):
+
+    iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+    iptables -A FORWARD -i eth0 -o eth0 -m state --state RELATED,ESTABLISHED -j ACCEPT
+    iptables -A FORWARD -i eth0 -o eth0 -j ACCEPT
+    sysctl -p /etc/sysctl.d/99-nat.conf
+
+## 3. Таблица маршрутизации
+В Terraform добавлен ресурс yandex_vpc_route_table, который привязан к приватной подсети (yc-private-subnet).
+Весь трафик с destination 0.0.0.0/0 направляется на next_hop_address 192.168.10.11 (nat-vm).
+
+    resource "yandex_vpc_route_table" "nat_route" {
+      name       = "nat-route"
+      network_id = yandex_vpc_network.network.id
+      static_route {
+        destination_prefix = "0.0.0.0/0"
+        next_hop_address   = "192.168.10.11"
+      }
+    }
 
 ## 4. Ansible inventory (playbooks/inventory.yml)
 Инвентарь разделён на группы:
-- web: web-a, web-b
-- db: db-server
-Подключение к приватным машинам идет через бастион (настроено в ~/.ssh/config).
+- web: web-a (192.168.11.20), web-b (192.168.11.30)
+- db: db-server (192.168.11.40)
+
+Подключение к приватным машинам идёт через бастион (настроено в ~/.ssh/config через ProxyJump).
 
 ## 5. Плейбуки Ansible
-- install_postgresql.yml: обновляет кэш apt, ставит postgresql и postgresql-contrib, запускает сервис.
-- check_services.yml: собирает service_facts и выводит статусы ssh, nginx (на web) и postgresql@12-main (на db).
-Используется default('not found') для безопасной обработки отсутствующих служб.
+- install_postgresql.yml: обновляет кэш apt, устанавливает postgresql и postgresql-contrib, запускает и включает сервис. Работает через прозрачный NAT без прокси.
+- check_services.yml: собирает service_facts и выводит статусы ssh, nginx (на web) и postgresql@12-main (на db). Используется default('not found') для безопасной обработки отсутствующих служб.
