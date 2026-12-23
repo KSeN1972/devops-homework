@@ -3,18 +3,13 @@
   hosts: db
   become: yes
 
-  environment:
-    http_proxy: http://192.168.10.10:3128
-    https_proxy: http://192.168.10.10:3128
-    no_proxy: "localhost,127.0.0.1,192.168.10.0/24"
-
   tasks:
-    - name: Update apt package cache
+    - name: Update apt package cache (теперь работает через NAT, без прокси!)
       ansible.builtin.apt:
         update_cache: yes
         cache_valid_time: 3600
 
-    - name: Install PostgreSQL
+    - name: Install PostgreSQL and contrib
       ansible.builtin.apt:
         name:
           - postgresql
