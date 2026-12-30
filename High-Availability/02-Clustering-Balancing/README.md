@@ -13,7 +13,7 @@
 
 ### Конфигурация HAProxy
 Файл: `configs/task1_haproxy.cfg`
-\`\`\`haproxy
+```haproxy
 frontend http_front
     bind *:80
     default_backend http_back
@@ -22,7 +22,7 @@ backend http_back
     balance roundrobin
     server srv1 127.0.0.1:8888 check
     server srv2 127.0.0.1:9999 check
-\`\`\`
+```
 
 ### Результаты тестирования
 ![Round-robin L4](screenshots/task1_roundrobin_test.png)
@@ -39,7 +39,7 @@ backend http_back
 
 ### Конфигурация HAProxy
 Файл: `configs/task2_haproxy.cfg`
-\`\`\`haproxy
+```haproxy
 frontend http_front
     bind *:80
     acl is_example hdr(Host) -i example.local
@@ -54,7 +54,7 @@ backend example_back
 
 backend error_back
     http-request deny deny_status 403
-\`\`\`
+```
 
 ### Результаты тестирования
 ![ACL Deny](screenshots/task2_acl_deny.png)
@@ -74,7 +74,7 @@ backend error_back
 
 ### Конфигурация Nginx
 Файл: `configs/task3_nginx.conf`
-\`\`\`nginx
+```nginx
 server {
     listen 80 default_server;
     location ~ \.jpg$ {
@@ -86,7 +86,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 }
-\`\`\`
+```
 
 ### Результаты тестирования
 ![Nginx serves JPG](screenshots/task3_nginx_serves_jpg.png)
@@ -105,7 +105,7 @@ server {
 
 ### Конфигурация HAProxy
 Файл: `configs/task4_haproxy.cfg`
-\`\`\`haproxy
+```haproxy
 frontend http_front
     bind *:8080
     acl is_site1 hdr(Host) -i example1.local
@@ -122,7 +122,7 @@ backend back2
     balance roundrobin
     server srv1 127.0.0.1:8021 check
     server srv2 127.0.0.1:8022 check
-\`\`\`
+```
 
 ### Результаты тестирования
 ![Example 1 Local](screenshots/task4_example1_local.png)
